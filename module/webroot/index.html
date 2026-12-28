@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kamaleón FPS</title>
+<style>
+:root{--skin:#7ddb4f;--bg:#13100f;--leaf:#1f1a18;--edge:#3a312d;--text:#f6efe9;--dim:#b9aaa0;--bad:#ff8f7a;color-scheme:dark}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font:16px/1.45 system-ui,Roboto,sans-serif}
+main{max-width:640px;margin:auto;padding:env(safe-area-inset-top,0) 16px calc(36px + env(safe-area-inset-bottom,0px))}
+header{display:flex;justify-content:space-between;align-items:baseline;padding-top:18px}
+h1{font-size:22px;letter-spacing:-.01em}
+.by{color:var(--dim);font-size:14px}
+.scene{display:block;width:100%;height:auto;background:none;border:0;padding:0;margin-top:4px}
+.scene svg{display:block;width:100%;overflow:visible}
+.body,.tail,.leg{transition:fill .7s,stroke .7s}
+.body{fill:var(--skin)}.tail,.leg{stroke:var(--skin);fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tongue{stroke:#ff6f91;stroke-width:5;fill:none;stroke-linecap:round;stroke-dasharray:76;stroke-dashoffset:76}
+.flick .tongue{animation:flick .55s ease-out}
+@keyframes flick{40%,60%{stroke-dashoffset:0}}
+.says{text-align:center;color:var(--dim);margin-top:2px}
+.says b{display:block;color:var(--skin);font-size:30px;line-height:1.12;letter-spacing:-.02em;transition:color .7s;overflow-wrap:anywhere}
+.follow{margin-top:20px;padding:14px;border-radius:14px;background:var(--leaf);text-align:center}
+.follow p{color:var(--dim);font-size:15px;margin-bottom:12px}
+.follow button{background:var(--edge)}
+.note{margin:18px 0;padding:12px 14px;border-radius:12px;background:var(--leaf);font-size:15px}
+.note.bad{color:var(--bad)}.note[hidden]{display:none}
+.note button{margin-top:10px}
+h2{font-size:18px;margin:26px 0 10px}
+.tools{display:flex;gap:10px;margin-bottom:10px}
+button,select,input[type=search]{font:inherit;color:var(--text);background:var(--leaf);border:1px solid var(--edge);border-radius:12px;min-height:46px;padding:8px 14px}
+input[type=search]{flex:1;min-width:0}
+::placeholder{color:var(--dim);opacity:1}
+button:active{background:var(--edge)}
+:focus-visible{outline:2px solid var(--skin);outline-offset:2px}
+.game{border-bottom:1px solid var(--edge)}
+.head{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:12px 0;min-height:66px}
+.head:active{background:none}
+.icon{width:42px;height:42px;border-radius:12px;background:var(--edge);display:grid;place-items:center;font-weight:700;overflow:hidden;flex:none}
+.icon img{width:100%;height:100%}
+.who{flex:1;min-width:0;overflow-wrap:anywhere}
+.who small{display:block;color:var(--dim);font-size:14px}
+.dot{width:18px;height:18px;border-radius:50% 50% 50% 4px;flex:none;background:var(--c,transparent);border:2px solid var(--c,var(--edge))}
+.open{padding:2px 0 18px}
+.skins{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.skins button{display:flex;align-items:center;gap:8px;border-radius:23px;padding:6px 14px 6px 10px}
+.skins button[aria-pressed=true]{border-color:var(--c,var(--text));background:var(--edge);box-shadow:inset 0 0 0 1px var(--c,var(--text))}
+.skins small{color:var(--dim)}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.acts button{flex:1 1 150px}
+.go{background:var(--skin);color:#13100f;border-color:var(--skin);font-weight:700;transition:background .7s,border-color .7s}
+.tip{color:var(--dim);font-size:14px;margin-top:10px}
+.set{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--edge)}
+.set>span{flex:1;min-width:0}.set small{display:block;color:var(--dim);font-size:14px}
+.set select{width:44%;max-width:210px;text-overflow:ellipsis}
+.set input{appearance:none;-webkit-appearance:none;width:52px;height:30px;border-radius:15px;background:var(--edge);position:relative;flex:none}
+.set input::after{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;border-radius:50%;background:var(--text);transition:transform .15s}
+.set input:checked{background:var(--skin)}.set input:checked::after{transform:translateX(22px);background:var(--bg)}
+.wide{width:100%;margin-top:12px}
+details{margin-top:18px}summary{padding:12px 0;cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--dim);-webkit-user-select:text;user-select:text;margin-bottom:12px}
+.empty{padding:20px 0;color:var(--dim)}
+body.busy #games,body.busy #settings{opacity:.55;pointer-events:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Kamaleón FPS</h1><span class="by">por Martin28_tech</span></header>
+<button class="scene" id="scene" aria-label="Saludar al camaleón">
+<svg viewBox="0 0 360 212" aria-hidden="true">
+  <path class="tongue" d="M74 104C50 112 26 104 4 96"/>
+  <path class="leg" stroke-width="15" d="M150 124l14 14-6 16M226 120l-8 18 14 14" style="filter:brightness(.72)"/>
+  <path d="M-10 164C70 148 150 160 220 157S330 146 372 152" stroke="#6b4a36" stroke-width="13" fill="none" stroke-linecap="round"/>
+  <path d="M300 150c10-20 28-28 46-28-4 18-18 30-46 28zM36 156c-6 16-20 24-34 24 2-16 14-26 34-24z" fill="#3f5b3a"/>
+  <path class="tail" stroke-width="17" d="M232 104C282 96 322 116 320 154C318 192 268 198 264 166C262 144 292 140 294 160"/>
+  <path class="body" d="M66 101C70 86 84 74 98 62C108 44 128 30 146 24C146 38 150 46 156 52C196 34 238 54 252 98C256 114 246 124 226 126C196 136 158 138 132 126C112 128 84 122 70 112C66 108 65 105 66 101Z"/>
+  <g fill="#13100f" opacity=".2"><path d="M172 50c-8 22-8 50 0 80l12 0c-8-30-8-58 0-84zM200 48c-6 24-6 50 2 80l11-2c-7-28-7-52-1-74zM228 60c-4 20-3 40 3 62l9-3c-5-18-6-32-3-48z"/></g>
+  <path d="M72 107C90 112 112 112 126 103" stroke="#13100f" stroke-opacity=".55" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path class="leg" stroke-width="15" d="M138 122l-10 18 12 14M206 122l16 14-6 16"/>
+  <circle cx="114" cy="80" r="19" fill="#13100f" opacity=".22"/><circle cx="114" cy="80" r="11" fill="#f6efe9"/>
+  <g id="pupil"><circle cx="114" cy="80" r="5.5" fill="#13100f"/></g>
+</svg></button>
+<p class="says" id="says" aria-live="polite">Despertando al camaleón…</p>
+<div class="follow"><p>Este módulo lo hace Martin28_tech. Suscríbete para recibir las próximas versiones.</p>
+<div class="acts"><button id="youtube">Suscribirme en YouTube</button><button id="telegram">Entrar al Telegram</button></div></div>
+<div class="note" id="note" role="status" hidden></div>
+
+<h2 id="count">Tus juegos</h2>
+<div class="tools"><input type="search" id="q" placeholder="Buscar juego o app" aria-label="Buscar juego o app"><button id="scan">Detectar</button></div>
+<div id="games"></div>
+<button class="wide" id="more">Ver todas las apps</button>
+
+<h2>Ajustes</h2>
+<div id="settings">
+  <label class="set"><span>Activar en todos los juegos<small>Los conocidos y los que se detecten en este teléfono</small></span><input type="checkbox" id="auto"></label>
+  <label class="set"><span>Piel para juegos nuevos<small>Para los que aún no tienen una recomendada</small></span><select id="default"></select></label>
+  <label class="set"><span>Pantalla siempre a<small>Consume más batería</small></span><select id="hz"></select></label>
+</div>
+<details><summary>Diagnóstico</summary><pre id="diag">Sin datos todavía.</pre><button id="copy">Copiar diagnóstico</button></details>
+</main>
+
+<script>
+// Kamaleón FPS, Martin28_tech. Interfaz para KsuWebUI y los gestores compatibles con la API de KernelSU.
+var CMD = 'sh /data/adb/modules/kamaleon_fps/kamaleon.sh ';
+// Pieles que se ofrecen a los juegos que no están en la lista
+var ANY = 'rog8,redmagic11,oneplus15,infinixgt50,s24ultra';
+var $ = function (id) { return document.getElementById(id); };
+var state = {}, applied = {}, skins = {}, games = [], picked = '', all = false, seq = 0;
+
+window.onerror = function (m) { warn('Error de la interfaz: ' + m); };
+
+function run(args, wait) {
+  return new Promise(function (res, rej) {
+    if (!window.ksu || !ksu.exec) return rej(new Error('Esta página solo funciona dentro de KsuWebUI o del gestor de root.'));
+    var cb = 'kam_' + Date.now() + '_' + seq++;
+    var late = setTimeout(function () { rej(new Error('El teléfono no respondió. Revisa que KsuWebUI tenga permiso root.')); }, wait || 20000);
+    window[cb] = function (code, out, err) {
+      clearTimeout(late); delete window[cb];
+      code ? rej(new Error(err || out || 'KsuWebUI no tiene permiso root.')) : res(out);
+    };
+    // Sin /dev/null, un comando podría tragarse la entrada de la consola root y no terminar nunca
+    ksu.exec(CMD + args + ' </dev/null', '{}', cb);
+  });
+}
+function toast(m) { try { ksu.toast(m); } catch (e) {} }
+function warn(m, retry) {
+  $('note').hidden = false; $('note').className = 'note bad'; $('note').textContent = m;
+  if (retry) $('note').append(el('br'), el('button', { textContent: 'Reintentar', onclick: start }));
+}
+function el(tag, props) {
+  var e = Object.assign(document.createElement(tag), props || {});
+  for (var i = 2; i < arguments.length; i++) e.append(arguments[i]);
+  return e;
+}
+function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
+function rows(s) { return s.split('\n').filter(Boolean); }
+function skin(id) { return skins[id] || { name: 'Natural', color: '' }; }
+function fill(sel, opts, value) { clear(sel); opts.forEach(function (o) { sel.append(el('option', { value: o[0], textContent: o[1] })); }); sel.value = value; }
+function skinOptions() { return Object.keys(skins).map(function (id) { return [id, skins[id].name]; }); }
+function recommended(g) { return (g.cand || ANY).split(',').map(function (c) { c = c.split(':'); return { id: c[0], fps: c[1] }; }).filter(function (c) { return skins[c.id]; }); }
+function current() { return games.find(function (g) { return g.pkg === picked; }); }
+
+function load() {
+  return run('all').then(function (out) {
+    var part = out.split('@@\n');
+    if (part.length < 3) throw new Error('Respuesta incompleta del módulo.');
+    state = {}; applied = {}; skins = {};
+    $('diag').textContent = part[0].trim();
+    rows(part[0]).forEach(function (l) {
+      var i = l.indexOf('='), k = l.slice(0, i), v = l.slice(i + 1);
+      if (k === 'ok') { v = v.split('|'); applied[v[0].split(':')[0]] = v[1].replace(/ \(\d+\)$/, ''); } else state[k] = v;
+    });
+    rows(part[1]).forEach(function (l) { l = l.split('|'); skins[l[0]] = { name: l[1], model: l[3], color: l[4] }; });
+    games = rows(part[2]).map(function (l) { l = l.split('|'); return { pkg: l[0], name: l[1] || l[0], skin: l[2], from: l[3], auto: l[4], cand: l[5] }; });
+    games.sort(function (a, b) { return (a.skin === 'off') - (b.skin === 'off') || (a.name === a.pkg) - (b.name === b.pkg) || a.name.localeCompare(b.name); });
+    $('diag').textContent += '\n' + games.filter(function (g) { return g.skin !== 'off'; }).map(function (g) { return g.pkg + ' = ' + g.skin + (applied[g.pkg] === skin(g.skin).model ? ' (aplicado)' : ''); }).join('\n');
+    if (!current()) { var g = games.find(function (g) { return g.skin !== 'off'; }); picked = g ? g.pkg : ''; }
+    render();
+  });
+}
+
+function render() {
+  var opts = skinOptions(), denied = (state.deny || '').split(' ').filter(Boolean), n = $('note');
+  $('auto').checked = state.auto === '1';
+  fill($('default'), opts, state.default);
+  fill($('hz'), [['0', 'Como estaba']].concat([60, 90, 120, 144, 165, 185, 240].filter(function (h) { return h <= +state.maxhz; }).map(function (h) { return [String(h), h + ' Hz']; })), state.hz);
+  n.hidden = true; n.className = 'note';
+  if (state.rivals.trim()) warn('Tienes otro módulo que también cambia el modelo (' + state.rivals.trim() + '). Desactívalo y reinicia, porque chocan.');
+  else if (state.zygisk !== 'on') warn('Zygisk está apagado y los juegos ven tu teléfono real. Actívalo en Magisk y reinicia.');
+  else if (denied.length) warn('Saca estos juegos de la DenyList de Magisk para que cambien de piel: ' + denied.join(', '));
+  renderGames();
+}
+
+function renderScene() {
+  var g = current(), s = g && skin(g.skin);
+  document.documentElement.style.setProperty('--skin', s && s.color || '#a89a90');
+  clear($('says'));
+  if (!g) $('says').append('Elige un juego de la lista');
+  else if (g.skin === 'off') $('says').append(g.name + ' ve tu', el('b', { textContent: 'teléfono real' }));
+  else $('says').append(g.name + ' verá un', el('b', { textContent: s.name }));
+}
+
+function renderGames() {
+  var q = $('q').value.trim().toLowerCase(), box = clear($('games'));
+  var shown = games.filter(function (g) { return q ? (g.name + g.pkg).toLowerCase().indexOf(q) >= 0 : all || g.from !== 'app'; });
+  $('count').textContent = 'Tus juegos (' + games.filter(function (g) { return g.skin !== 'off'; }).length + ' camuflados)';
+  $('more').textContent = all ? 'Ver solo juegos' : 'Ver todas las apps';
+  shown.forEach(function (g) { box.append(row(g)); });
+  if (!shown.length) box.append(el('p', { className: 'empty', textContent: q ? 'Nada coincide con esa búsqueda.' : 'Aún no hay juegos. Toca Detectar para buscarlos.' }));
+  renderScene();
+}
+
+function dot(color) { var d = el('span', { className: 'dot' }); if (color) d.style.setProperty('--c', color); return d; }
+
+function row(g) {
+  var s = skin(g.skin), open = g.pkg === picked, icon = el('span', { className: 'icon', textContent: g.name[0].toUpperCase() });
+  var img = el('img', { alt: '' });
+  img.onload = function () { clear(icon).append(img); };
+  img.src = 'ksu://icon/' + g.pkg;
+  var seen = applied[g.pkg] && applied[g.pkg] === s.model;
+  var head = el('button', { className: 'head' }, icon,
+    el('span', { className: 'who' }, g.name, el('small', { textContent: g.skin === 'off' ? 'Sin camuflar' : s.name + (seen ? ', ya aplicado' : '') })), dot(s.color));
+  head.setAttribute('aria-expanded', open);
+  head.onclick = function () { picked = open ? '' : g.pkg; renderGames(); };
+  var card = el('div', { className: 'game' }, head);
+  if (open) card.append(panel(g));
+  return card;
+}
+
+function panel(g) {
+  var rec = recommended(g), mustFake = rec[0] && rec[0].fps, list = el('div', { className: 'skins' });
+  function chip(id, label, fps, color) {
+    var b = el('button', {}, dot(color), label);
+    if (fps) b.append(el('small', { textContent: fps + ' FPS' }));
+    if (color) b.style.setProperty('--c', color);
+    b.setAttribute('aria-pressed', id === 'auto' ? g.from !== 'manual' : g.from === 'manual' && g.skin === id);
+    b.onclick = function () { wear(g, id); };
+    list.append(b);
+  }
+  chip('auto', 'Automático', '', skin(g.auto).color);
+  if (g.skin !== 'off' && !rec.some(function (c) { return c.id === g.skin; })) rec.unshift({ id: g.skin });
+  rec.forEach(function (c) { chip(c.id, skin(c.id).name, c.fps, skin(c.id).color); });
+  chip('off', 'Natural');
+  var other = el('select'); other.setAttribute('aria-label', 'Otra piel para ' + g.name);
+  fill(other, [['', 'Otra piel…']].concat(skinOptions()), '');
+  other.onchange = function () { if (other.value) wear(g, other.value); };
+  list.append(other);
+  // El teléfono real entra en la rotación, salvo en juegos con FPS conocidos por piel (COD, Free Fire): ahí hay que simular.
+  if (!mustFake) rec.push({ id: 'off' });
+  var next = rec[(rec.findIndex(function (c) { return c.id === g.skin; }) + 1) % rec.length];
+  var acts = el('div', { className: 'acts' },
+    el('button', { className: 'go', textContent: 'Abrir juego', onclick: function () { launch(g); } }),
+    el('button', { textContent: 'No salió, probar otra', onclick: function () { wear(g, next.id).then(function () { return launch(g); }); } }));
+  return el('div', { className: 'open' }, list, acts,
+    el('p', { className: 'tip', textContent: 'Abrir cierra el juego por completo y lo inicia con esta piel. Mira sus ajustes de gráficos. Si no salen más FPS, vuelve aquí y prueba otra. Free Fire puede necesitar que lo desinstales y lo instales de nuevo.' }));
+}
+
+function flick() { var s = $('scene'); s.classList.remove('flick'); void s.offsetWidth; s.classList.add('flick'); }
+function wear(g, id) {
+  picked = g.pkg; g.skin = id === 'auto' ? g.auto : id; renderScene(); flick();
+  return change('set ' + g.pkg + ' ' + id);
+}
+function launch(g) { return run('open ' + g.pkg).catch(function (e) { warn(e.message); }); }
+function change(args, wait) {
+  document.body.classList.add('busy');
+  return run(args, wait).then(load).catch(function (e) { warn('No se pudo guardar. ' + e.message, true); })
+    .then(function () { document.body.classList.remove('busy'); });
+}
+function start() { $('note').hidden = true; return load().catch(function (e) { $('says').textContent = 'El camaleón no pudo despertar'; warn(e.message, true); }); }
+
+$('auto').onchange = function () { change('opt auto ' + (this.checked ? 1 : 0)); };
+['default', 'hz'].forEach(function (k) { $(k).onchange = function () { change('opt ' + k + ' ' + this.value); }; });
+$('scan').onclick = function () { toast('Buscando juegos…'); change('scan', 120000); };
+$('more').onclick = function () { all = !all; renderGames(); };
+['youtube', 'telegram'].forEach(function (c) { $(c).onclick = function () { run('canal ' + c).catch(function (e) { warn(e.message); }); }; });
+$('q').oninput = renderGames;
+$('copy').onclick = function () {
+  var r = document.createRange(); r.selectNodeContents($('diag'));
+  getSelection().removeAllRanges(); getSelection().addRange(r);
+  toast(document.execCommand('copy') ? 'Copiado' : 'Mantén pulsado el texto para copiarlo');
+};
+$('scene').onclick = flick;
+addEventListener('pointermove', look); addEventListener('pointerdown', look);
+function look(e) {
+  var r = $('scene').getBoundingClientRect(), x = e.clientX - (r.left + r.width * .317), y = e.clientY - (r.top + r.height * .377), d = Math.hypot(x, y) || 1;
+  $('pupil').setAttribute('transform', 'translate(' + (x / d * 4.5) + ' ' + (y / d * 4.5) + ')');
+}
+start();
+</script>
+</body>
+</html>

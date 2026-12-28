@@ -1,0 +1,6 @@
+Kamaleón FPS, creado por Martin28_tech.
+
+Qué teléfono sirve para cada juego se armó consultando Spoof Root Temporary
+(@LeanHijosdesusMadres / @modulostk), COPG (AlirezaParsi, Apache 2.0) y
+Game-Unlocker (rushiranpise, MIT). El código y la interfaz son propios.
+zygisk.hpp: John "topjohnwu" Wu, licencia ISC.
