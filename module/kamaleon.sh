@@ -1,9 +1,10 @@
 #!/system/bin/sh
 # Kamaleón FPS, Martin28_tech. Motor para Magisk, KernelSU y APatch.
-# Uso: kamaleon.sh all|scan|apply|boot|rebuild|restore | open PAQUETE | canal youtube|telegram
+# Uso: kamaleon.sh all|scan|apply|boot|guard|rebuild|restore | open PAQUETE | canal youtube|telegram
 #      set PAQUETE auto|off|PERFIL | opt auto|default|hz VALOR
 DIR=${0%/*}
 cd "$DIR" || exit 1
+PROC=${KAMALEON_PROC:-/proc}
 touch targets.conf detected.conf 2>/dev/null
 
 # Los Android viejos traen un grep limitado y ni unzip ni awk. Con el busybox del gestor de root
@@ -65,9 +66,47 @@ scan() {
   done | sort | save detected.conf
 }
 
+# Se redondea: muchas pantallas anuncian 119.88 o 164.99.
 max_hz() {
-  dumpsys display </dev/null 2>/dev/null | grep -oE '(fps|refreshRate|vsyncRate)[=: ]+[0-9]+' | grep -oE '[0-9]+$' |
-    awk '$1>m && $1<=240 {m=$1} END {print (m ? m : 60)}'
+  dumpsys display </dev/null 2>/dev/null | grep -oE '(fps|refreshRate|peakRefreshRate)[=: ]+[0-9]+(\.[0-9]+)?' | grep -oE '[0-9.]+$' |
+    awk '{h=int($1+.5)} h>m && h<=240 {m=h} END {print (m ? m : 60)}'
+}
+
+# Hz a los que va la pantalla ahora mismo, según SurfaceFlinger.
+panel_hz() {
+  dumpsys SurfaceFlinger --latency </dev/null 2>/dev/null | awk 'NR==1 && $1+0>0 {h=int(1e9/$1+.5)} END {print h+0}'
+}
+
+# Modo más rápido, sin pasar de $1 Hz, que conserva la resolución actual. Solo Android 12+ lo publica así.
+mode_id() {
+  dumpsys display </dev/null 2>/dev/null | awk -v want="$1" '
+    function f(k) { return match($0, "[{ ]" k "=[0-9.]+") ? substr($0, RSTART+length(k)+2, RLENGTH-length(k)-2) : "" }
+    done { next }
+    /mActiveSfDisplayMode=/ { w=f("width"); h=f("height"); done=1; next }
+    /mSfDisplayModes=/ { on=1; next }
+    on && /DisplayMode\{id=/ {
+      r=f("peakRefreshRate"); if (r=="") r=f("refreshRate")
+      n++; id[n]=f("id"); mw[n]=f("width"); mh[n]=f("height"); hz[n]=int(r+.5)
+    }
+    END {
+      if (!done) exit
+      for (i=1; i<=n; i++) if (mw[i]==w && mh[i]==h && hz[i]<=want && hz[i]>top) { top=hz[i]; best=id[i] }
+      if (top) print best
+    }'
+}
+
+# Algunas marcas ignoran los ajustes y dejan los juegos a 60: aquí se fija el modo en SurfaceFlinger.
+force_panel() {
+  [ "$(getprop ro.build.version.sdk)" -ge 31 ] 2>/dev/null || return 0
+  id=$(mode_id "$1"); [ -n "$id" ] || return 0
+  touch sf.on
+  service call SurfaceFlinger 1035 i32 "$id" </dev/null >/dev/null 2>&1
+}
+release_panel() {
+  [ -e sf.on ] || return 0
+  # Un modo inexistente devuelve el control al sistema.
+  service call SurfaceFlinger 1035 i32 -1 </dev/null >/dev/null 2>&1
+  rm -f sf.on
 }
 
 restore_hz() {
@@ -78,23 +117,109 @@ restore_hz() {
   rm -f hz.bak
 }
 
-apply_hz() {
-  hz=$(opt hz 0)
-  [ "$hz" = 0 ] && { restore_hz; return; }
-  keys=$(for k in "system peak_refresh_rate" "system min_refresh_rate" "secure miui_refresh_rate" "secure user_refresh_rate"; do
-    v=$(settings get $k </dev/null 2>/dev/null)
-    # Las claves de Xiaomi solo se tocan si el equipo ya las usa.
-    case "$k" in secure*) [ -z "$v" ] || [ "$v" = null ] && continue ;; esac
-    echo "$k ${v:-null}"
-  done)
+# Las dos de Android y las que el fabricante ya use en este equipo (Xiaomi, Infinix, Samsung...).
+hz_keys() {
+  for k in peak_refresh_rate min_refresh_rate; do
+    v=$(settings get system $k </dev/null 2>/dev/null); echo "system $k ${v:-null}"
+  done
+  for ns in system secure global; do
+    settings list $ns </dev/null 2>/dev/null | tr -d '\r' | awk -F= -v ns=$ns '
+      $1=="peak_refresh_rate" || $1=="min_refresh_rate" || $1 !~ /^[a-z_]*refresh_(rate|mode)[a-z_]*$/ { next }
+      $1=="refresh_rate_mode" || ($2 ~ /^[0-9]+(\.0+)?$/ && $2>=48 && $2<=240) { print ns, $1, $2 }'
+  done
+}
+raise_hz() {
+  keys=$(hz_keys)
   [ -s hz.bak ] || echo "$keys" | save hz.bak
-  echo "$keys" | while read -r ns key old; do settings put "$ns" "$key" "$hz" </dev/null >/dev/null 2>&1; done
+  echo "$keys" | while read -r ns key old; do
+    new=$1; [ "$key" = refresh_rate_mode ] && new=2  # Samsung: 2 es siempre alta
+    [ "${old%.0}" = "$new" ] || settings put "$ns" "$key" "$new" </dev/null >/dev/null 2>&1
+  done
+}
+# Hz que quiere el usuario al jugar; 0 es no tocar.
+target_hz() { t=$(opt hz auto); [ "$t" = auto ] && t=$(max_hz); echo "$t"; }
+
+# auto: solo durante la partida, de eso se encarga guard. Un número: siempre.
+apply_hz() {
+  hz=$(opt hz auto)
+  [ "$hz" = auto ] && [ -e game.on ] && return
+  case "$hz" in
+    auto|0) release_panel; restore_hz ;;
+    *) release_panel; raise_hz "$hz" ;;
+  esac
+}
+
+# Deja en $pid y $pkg el juego de active.conf que está en pantalla. Lee /proc sin lanzar procesos para no gastar.
+seen=; polls=0
+find_game() {
+  cands=
+  for d in "$PROC"/[0-9]*; do
+    a=; { read -r a < "$d/oom_score_adj"; } 2>/dev/null
+    [ "$a" = 0 ] || continue
+    n=; { read -r n < "$d/cmdline"; } 2>/dev/null
+    n=${n%%:*}
+    case "$n" in */*|*' '*|'') ;; *.*) cands="$cands ${d##*/}:$n" ;; esac
+  done
+  polls=$((polls+1))
+  [ "$cands" = "$seen" ] && [ $((polls % 10)) != 0 ] && return 1
+  seen=$cands
+  for c in $cands; do
+    pid=${c%%:*}; pkg=${c#*:}
+    grep -q "^$pkg|" active.conf && return 0
+  done
+  return 1
+}
+in_front() { a=; { read -r a < "$PROC/$1/oom_score_adj"; } 2>/dev/null; [ "$a" = 0 ]; }
+
+# FPS que el juego entregó de verdad desde la última medida.
+game_fps() {
+  dumpsys SurfaceFlinger --timestats -dump </dev/null 2>/dev/null | awk -v p="$1" '
+    /^layerName = / { mine = index($0, p "/") > 0; frames=0 }
+    mine && /^totalFrames = / { frames=$3 }
+    mine && frames>=60 && /^averageFPS = / && $3>m { m=$3 }
+    END { print int(m+.5) }'
+  dumpsys SurfaceFlinger --timestats -clear </dev/null >/dev/null 2>&1
+}
+
+# Mientras el juego está en pantalla: sube los Hz, comprueba que subieron, insiste si algo los baja y mide.
+play() {
+  : > game.on
+  want=$(target_hz); panel=0; fps=0; tick=0; away=0
+  [ "$want" = 0 ] || raise_hz "$want"
+  dumpsys SurfaceFlinger --timestats -enable -clear </dev/null >/dev/null 2>&1
+  while [ $away -lt 2 ]; do
+    sleep 3
+    if ! in_front "$pid"; then away=$((away+1)); continue; fi
+    away=0; tick=$((tick+1))
+    [ $((tick % 10)) = 1 ] || continue
+    now=$(panel_hz)
+    if [ "$want" != 0 ] && [ "$now" -lt $((want-1)) ]; then
+      raise_hz "$want"; force_panel "$want"; sleep 1; now=$(panel_hz)
+    fi
+    if [ $tick = 1 ]; then dumpsys SurfaceFlinger --timestats -clear </dev/null >/dev/null 2>&1; f=0; else f=$(game_fps "$pkg"); fi
+    panel=$now; [ "$f" -gt "$fps" ] && fps=$f
+    echo "$pkg|$want|$panel|$fps" | save last.log
+  done
+  rm -f game.on; seen=
+  apply_hz
+}
+
+guard() {
+  idle=0
+  while :; do
+    if find_game; then play; idle=0; continue; fi
+    # "Abrir juego" sube la pantalla antes de tiempo; si al final no se entró al juego, se devuelve.
+    if [ -s hz.bak ] && [ "$(opt hz auto)" = auto ]; then
+      idle=$((idle+1)); [ $idle -ge 15 ] && { apply_hz; idle=0; }
+    fi
+    sleep 2
+  done
 }
 
 apply() {
   rebuild
-  # Desde Android 15 el sistema puede limitar los juegos a 60; es el mismo interruptor de Opciones de desarrollador.
-  if [ "$(getprop ro.build.version.sdk)" -ge 35 ] 2>/dev/null; then
+  # Desde Android 14/15 el sistema puede limitar los juegos a 60; es el mismo interruptor de Opciones de desarrollador.
+  if [ "$(getprop ro.build.version.sdk)" -ge 34 ] 2>/dev/null; then
     if [ -s active.conf ]; then setprop debug.graphics.game_default_frame_rate.disabled true
     else setprop debug.graphics.game_default_frame_rate.disabled false; fi
   fi
@@ -104,6 +229,7 @@ apply() {
 
 restore() {
   setprop debug.graphics.game_default_frame_rate.disabled false 2>/dev/null
+  release_panel
   restore_hz
 }
 
@@ -129,9 +255,13 @@ case "$1" in
     # Todo lo que pinta la interfaz en una sola llamada: estado @@ pieles @@ juegos
     echo "version=$(sed -n 's/^version=//p' module.prop)"
     echo "zygisk=$(zygisk_state)"
-    for k in auto:1 default:rog8 hz:0; do echo "${k%:*}=$(opt "${k%:*}" "${k#*:}")"; done
+    for k in auto:1 default:rog8 hz:auto; do echo "${k%:*}=$(opt "${k%:*}" "${k#*:}")"; done
     echo "rivals=$(rivals)"
     echo "maxhz=$(max_hz)"
+    echo "panel=$(panel_hz)"
+    # paquete|Hz pedidos|Hz conseguidos|mejor media de FPS en 30 segundos
+    echo "last=$(cat last.log 2>/dev/null)"
+    echo "saver=$(settings get global low_power </dev/null 2>/dev/null)"
     echo "model=$(getprop ro.product.model)"
     echo "maker=$(getprop ro.product.manufacturer)"
     echo "sdk=$(getprop ro.build.version.sdk)"
@@ -170,7 +300,7 @@ case "$1" in
     apply ;;
   opt)
     case "$2=$3" in
-      auto=0|auto=1|hz=0|hz=60|hz=90|hz=120|hz=144|hz=165|hz=185|hz=240) ;;
+      auto=0|auto=1|hz=auto|hz=0|hz=60|hz=90|hz=120|hz=144|hz=165|hz=185|hz=240) ;;
       default=*) is_profile "$3" || die "perfil inválido" ;;
       *) die "opción inválida" ;;
     esac
@@ -179,6 +309,10 @@ case "$1" in
   open)
     is_package "$2" || die "paquete inválido"
     am force-stop "$2" </dev/null >/dev/null 2>&1
+    # Muchos juegos leen los Hz de la pantalla al arrancar y se quedan con ese tope: hay que subirla antes.
+    if grep -q "^$2|" active.conf; then
+      hz=$(target_hz); [ "$hz" = 0 ] || { raise_hz "$hz"; sleep 1; }
+    fi
     monkey -p "$2" -c android.intent.category.LAUNCHER 1 </dev/null >/dev/null 2>&1 || die "no pude abrir $2" ;;
   canal)
     case "$2" in
@@ -194,12 +328,16 @@ case "$1" in
   boot)
     until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 3; done
     sleep 10
+    rm -f game.on sf.on last.log
     # La beta anterior ponía los juegos en modo rendimiento; se devuelven a como estaban.
     if [ -f applied.list ]; then
       while read -r p; do cmd game mode standard "$p" </dev/null >/dev/null 2>&1; done < applied.list
       rm -f applied.list
     fi
+    apply
+    sh "$PWD/kamaleon.sh" guard </dev/null >/dev/null 2>&1 &
     scan; apply ;;
+  guard) guard ;;
   restore) restore ;;
   *) die "comando desconocido" ;;
 esac

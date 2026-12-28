@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prueba kamaleon.sh con comandos de Android simulados. Uso: test_scripts.sh "<shell>"
-SH=$1; H=$(cd "$(dirname "$0")/.." && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+SH=$1; H=$(cd "$(dirname "$0")/.." && pwd); T=$(mktemp -d); trap 'pkill -f "$T/mod/kamaleon.sh"; rm -rf "$T"' EXIT
 mkdir -p "$T/bin" "$T/app/uni/lib/arm64" "$T/app/plain" "$T/app/split"; cp -r "$H/module" "$T/mod"; LOG=$T/log; : > "$LOG"
 touch "$T/app/uni/lib/arm64/libunity.so" "$T/app/uni/base.apk"
 (cd "$T" && mkdir -p z/lib/arm64-v8a && touch z/lib/arm64-v8a/libUE4.so z/x && cd z && zip -qr ../app/split/split_config.arm64_v8a.apk lib && zip -q ../app/plain/base.apk x && cp ../app/plain/base.apk ../app/split/base.apk)
@@ -12,7 +12,7 @@ X
 for c in cmd setprop am monkey svc; do printf '#!/bin/sh\necho "%s $*" >> %s\n' $c "$LOG" > "$T/bin/$c"; done
 cat > "$T/bin/settings" <<X
 #!/bin/sh
-mkdir -p $T/set; case \$1 in get) cat "$T/set/\$2.\$3" 2>/dev/null || echo null;; put) echo "\$4" > "$T/set/\$2.\$3";; delete) rm -f "$T/set/\$2.\$3";; esac
+mkdir -p $T/set; case \$1 in get) cat "$T/set/\$2.\$3" 2>/dev/null || echo null;; put) echo "\$4" > "$T/set/\$2.\$3";; delete) rm -f "$T/set/\$2.\$3";; list) cd "$T/set" && for f in \$2.*; do [ -f "\$f" ] && echo "\${f#*.}=\$(cat "\$f")"; done;; esac
 X
 printf '#!/bin/sh\ncase $1 in ro.build.version.sdk) echo 35;; sys.boot_completed) echo 1;; *) echo x;; esac\n' > "$T/bin/getprop"
 printf '#!/bin/sh\necho "DisplayModeRecord{id=1, width=1220, height=2712, fps=120.00001, vsync=120}, {fps=60.0}"\n' > "$T/bin/dumpsys"
@@ -52,6 +52,7 @@ m opt auto 0; ok "auto apagado" '[ ! -s $C/active.conf ]'
 m set com.indie.uni rog8; ok "manual con auto apagado" '[ "$(wc -l < $C/active.conf)" -eq 1 ]'
 m all > "$T/l"; ok "estado" 'grep -qx maxhz=120 $T/l && grep -qx "ok=com.tencent.ig|NX809J" $T/l && grep -qx zygisk=off $T/l'
 m set com.activision.callofduty.shooter legiony700; ok "COD con el modelo exacto" 'grep -qx "com.activision.callofduty.shooter|lenovo|Lenovo TB-9707F" $C/active.conf'
+m opt hz auto; m open com.indie.uni; ok "abrir un juego de la lista sube la pantalla" '[ "$(cat $T/set/system.peak_refresh_rate)" = 120 ]'
 m open com.tencent.ig; ok "abrir reinicia el juego" 'grep -q "am force-stop com.tencent.ig" $LOG && grep -q "monkey -p com.tencent.ig" $LOG && ! m open "a;b" 2>/dev/null'
 echo com.x.y > $C/applied.list; mkdir -p "$T/nosleep"; printf '#!/bin/sh\n:' > "$T/bin/sleep"; chmod +x "$T/bin/sleep"; m boot; ok "arranque limpia el modo juego de la beta anterior" 'grep -q "game mode standard com.x.y" $LOG && [ ! -e $C/applied.list ]'
 m canal youtube; m canal telegram; ok "abre los canales" 'grep -q "am start .*youtube.com/@martin28_tech?sub_confirmation=1" $LOG && grep -q "am start .*t.me/+h6CACVPbhrxmMzYx" $LOG && ! m canal otro 2>/dev/null'

@@ -86,6 +86,7 @@ body.busy #games,body.busy #settings{opacity:.55;pointer-events:none}
 <div class="follow"><p>Este módulo lo hace Martin28_tech. Suscríbete para recibir las próximas versiones.</p>
 <div class="acts"><button id="youtube">Suscribirme en YouTube</button><button id="telegram">Entrar al Telegram</button></div></div>
 <div class="note" id="note" role="status" hidden></div>
+<div class="note" id="last" hidden></div>
 
 <h2 id="count">Tus juegos</h2>
 <div class="tools"><input type="search" id="q" placeholder="Buscar juego o app" aria-label="Buscar juego o app"><button id="scan">Detectar</button></div>
@@ -96,7 +97,7 @@ body.busy #games,body.busy #settings{opacity:.55;pointer-events:none}
 <div id="settings">
   <label class="set"><span>Activar en todos los juegos<small>Los conocidos y los que se detecten en este teléfono</small></span><input type="checkbox" id="auto"></label>
   <label class="set"><span>Piel para juegos nuevos<small>Para los que aún no tienen una recomendada</small></span><select id="default"></select></label>
-  <label class="set"><span>Pantalla siempre a<small>Consume más batería</small></span><select id="hz"></select></label>
+  <label class="set"><span>Hz de la pantalla<small>Automático la sube al máximo solo mientras juegas</small></span><select id="hz"></select></label>
 </div>
 <details><summary>Diagnóstico</summary><pre id="diag">Sin datos todavía.</pre><button id="copy">Copiar diagnóstico</button></details>
 </main>
@@ -165,12 +166,28 @@ function render() {
   var opts = skinOptions(), denied = (state.deny || '').split(' ').filter(Boolean), n = $('note');
   $('auto').checked = state.auto === '1';
   fill($('default'), opts, state.default);
-  fill($('hz'), [['0', 'Como estaba']].concat([60, 90, 120, 144, 165, 185, 240].filter(function (h) { return h <= +state.maxhz; }).map(function (h) { return [String(h), h + ' Hz']; })), state.hz);
+  fill($('hz'), [['auto', 'Automático'], ['0', 'No tocar']].concat([60, 90, 120, 144, 165, 185, 240].filter(function (h) { return h <= +state.maxhz; }).map(function (h) { return [String(h), 'Siempre ' + h + ' Hz']; })), state.hz);
   n.hidden = true; n.className = 'note';
   if (state.rivals.trim()) warn('Tienes otro módulo que también cambia el modelo (' + state.rivals.trim() + '). Desactívalo y reinicia, porque chocan.');
   else if (state.zygisk !== 'on') warn('Zygisk está apagado y los juegos ven tu teléfono real. Actívalo en Magisk y reinicia.');
   else if (denied.length) warn('Saca estos juegos de la DenyList de Magisk para que cambien de piel: ' + denied.join(', '));
+  else if (+state.maxhz <= 60) warn('La pantalla de este teléfono llega a ' + state.maxhz + ' Hz. El juego puede mostrar la opción, pero no se verán más FPS que esos.');
+  else if (state.hz === '0') warn('La pantalla está en "No tocar". Si va a 60 Hz, el juego seguirá limitado aunque muestre más FPS. Ponla en "Automático".');
+  renderLast();
   renderGames();
+}
+
+// Resultado medido de la última partida: separa el tope de la pantalla del tope del propio juego.
+function renderLast() {
+  var l = (state.last || '').split('|'), want = +l[1], panel = +l[2], fps = +l[3], box = clear($('last'));
+  box.hidden = l.length < 4;
+  if (box.hidden) return;
+  var g = games.find(function (g) { return g.pkg === l[0]; });
+  box.append('Última partida, ' + (g ? g.name : l[0]) + ': pantalla a ' + panel + ' Hz' + (fps ? ' y hasta ' + fps + ' FPS reales.' : '. Juega al menos 30 segundos para medir los FPS reales.'));
+  var why = '';
+  if (want && panel < want - 1) why = 'El teléfono no dejó subir la pantalla a ' + want + ' Hz.' + (state.saver === '1' ? ' Apaga el ahorro de batería.' : ' Revisa el modo juego y el ahorro de batería de tu marca.');
+  else if (fps && panel > 70 && fps <= 62) why = 'La pantalla ya no limita. El tope lo pone el juego: elige los FPS altos en sus gráficos o prueba otra piel.';
+  if (why) box.append(el('p', { className: 'tip', textContent: why }));
 }
 
 function renderScene() {
@@ -234,7 +251,7 @@ function panel(g) {
     el('button', { className: 'go', textContent: 'Abrir juego', onclick: function () { launch(g); } }),
     el('button', { textContent: 'No salió, probar otra', onclick: function () { wear(g, next.id).then(function () { return launch(g); }); } }));
   return el('div', { className: 'open' }, list, acts,
-    el('p', { className: 'tip', textContent: 'Abrir cierra el juego por completo y lo inicia con esta piel. Mira sus ajustes de gráficos. Si no salen más FPS, vuelve aquí y prueba otra. Free Fire puede necesitar que lo desinstales y lo instales de nuevo.' }));
+    el('p', { className: 'tip', textContent: 'Abrir cierra el juego por completo y lo inicia con esta piel. Elige los FPS altos en sus ajustes de gráficos y juega un minuto; al volver verás los FPS reales. Si no suben, vuelve aquí y prueba otra. Free Fire puede necesitar que lo desinstales y lo instales de nuevo.' }));
 }
 
 function flick() { var s = $('scene'); s.classList.remove('flick'); void s.offsetWidth; s.classList.add('flick'); }

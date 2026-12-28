@@ -29,6 +29,10 @@ done
 for f in targets.conf settings.conf detected.conf applied.list hz.bak; do
   [ -f "$OLD/$f" ] && cp "$OLD/$f" "$MODPATH/$f"
 done
+# En la 1.0 "Como estaba" dejaba la pantalla a 60 y el juego no pasaba de ahí: se cambia al modo automático.
+if [ -f "$OLD/module.prop" ] && [ "$(sed -n 's/^versionCode=//p' "$OLD/module.prop")" -lt 13 ] && [ -f "$MODPATH/settings.conf" ]; then
+  sed -i '/^hz=0$/d' "$MODPATH/settings.conf"
+fi
 if [ -d "$LEGACY" ]; then
   touch "$LEGACY/remove"
   ui_print "- FPS Unlocker se quitará al reiniciar; este lo reemplaza."
