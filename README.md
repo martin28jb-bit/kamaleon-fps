@@ -6,14 +6,6 @@ Módulo para Android con root, creado por **Martin28_tech**. Le presenta a cada 
 
 [Descargar Kamaleón FPS v1.1](https://github.com/martin28jb-bit/kamaleon-fps/raw/main/Kamaleon_FPS_v1.1.zip) · [Ver el video](https://youtu.be/a9DnCVrFcVg)
 
-## Qué hace
-
-- Asigna un modelo recomendado a cada juego de su lista, entre ellos Call of Duty Mobile, PUBG Mobile, Free Fire, Delta Force y Arena Breakout.
-- Busca otros juegos instalados y permite elegir el modelo a mano, juego por juego.
-- Sube la pantalla a su máximo al entrar al juego y la devuelve al salir. También se puede fijar entre 60 y 240 Hz, si el teléfono la admite.
-- Muestra los FPS reales de la última partida.
-- Tiene una interfaz propia que abre en KsuWebUI.
-
 ## Novedades de la 1.1
 
 En la 1.0, algunos juegos mostraban la opción de más FPS, pero el medidor seguía clavado en 60. Ya está corregido. El juego veía un teléfono con FPS altos, pero la pantalla seguía a 60 Hz.
@@ -24,9 +16,17 @@ En la 1.0, algunos juegos mostraban la opción de más FPS, pero el medidor segu
 - Si algo sigue limitando, te dice si es la pantalla o el juego.
 - Corregido: algunas pantallas de 120 Hz no mostraban la opción de 120.
 
-Para actualizar, instala la 1.1 encima de la 1.0 y reinicia. Tus ajustes se conservan y los Hz pasan a Automático. Luego entra al módulo, toca **Abrir juego**, elige los FPS altos en los gráficos y juega un minuto. Al volver verás tus FPS reales.
+Después de instalarla y reiniciar, entra al módulo, toca **Abrir juego**, elige los FPS altos en los gráficos y juega un minuto. Al volver verás tus FPS reales.
 
 Si no te sube, entra a **Diagnóstico > Copiar diagnóstico** y mándalo al [grupo de Telegram](https://t.me/+h6CACVPbhrxmMzYx) con el nombre del juego.
+
+## Qué hace
+
+- Asigna un modelo recomendado a cada juego de su lista, entre ellos Call of Duty Mobile, PUBG Mobile, Free Fire, Delta Force y Arena Breakout.
+- Busca otros juegos instalados y permite elegir el modelo a mano, juego por juego.
+- Sube la pantalla a su máximo al entrar al juego y la devuelve al salir. También se puede fijar entre 60 y 240 Hz, si el teléfono la admite.
+- Muestra los FPS reales de la última partida.
+- Tiene una interfaz propia que abre en KsuWebUI.
 
 ## Requisitos
 
